@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Visual de Operaciones Animado</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+    body { font-family: 'Courier New', monospace; background: linear-gradient(to right, #fbc2eb, #a6c1ee); }
+    .highlight-paren { background-color: #ffe066; border-radius: 5px; padding: 0 5px; transition: 0.3s; animation: blink 1s infinite; }
+    .highlight-power { background-color: #6bc1ff; border-radius: 5px; padding: 0 5px; transition: 0.3s; animation: blink 1s infinite; }
+    .highlight-multdiv { background-color: #ff6b6b; border-radius: 5px; padding: 0 5px; transition: 0.3s; animation: blink 1s infinite; }
+    .highlight-addsub { background-color: #6bffb3; border-radius: 5px; padding: 0 5px; transition: 0.3s; animation: blink 1s infinite; }
+
+    @keyframes blink { 0%, 50%, 100% { opacity: 1; } 25%, 75% { opacity: 0.3; } }
+    .fade-step { animation: fadeIn 0.6s; }
+    @keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+    .confetti { position: fixed; width: 10px; height: 10px; z-index: 9999; pointer-events: none; animation: fall 3s linear forwards; }
+    @keyframes fall { 0% { transform: translateY(-10px) rotate(0deg); opacity:1; } 100% { transform: translateY(100vh) rotate(360deg); opacity:0; } }
+
+    #stepsArea { max-height: 200px; overflow-y: auto; background: rgba(255,255,255,0.7); padding: 10px; border-radius: 10px; margin-top: 10px; }
+    #explanationBox { background-color: rgba(255,255,255,0.9); padding: 10px; border-radius: 8px; margin-bottom: 10px; font-weight: bold; color: #333; }
+</style>
+</head>
+<body class="p-6">
+<div class="max-w-xl mx-auto bg-white/90 p-6 rounded-xl shadow-2xl">
+    <h1 class="text-3xl font-bold mb-4 text-center text-purple-700">🧮 Simulador Animado de Operaciones</h1>
+
+    <label class="block mb-2 font-semibold text-gray-800">Ingresa tu operación:</label>
+    <input type="text" id="userExpression" class="w-full border p-3 rounded mb-4 text-lg" placeholder="Ejemplo: 10+(2*(3-(-5-2))^3+4*2)">
+
+    <button onclick="startSimulation()" class="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-6 py-3 rounded mb-4 w-full font-bold hover:scale-105 transition">Iniciar Simulación</button>
+    <button onclick="resetSimulation()" class="bg-gray-500 text-white px-6 py-2 rounded mb-4 w-full font-bold hover:scale-105 transition">🔄 Reiniciar</button>
+
+    <div id="simulationArea" class="mb-4 text-lg font-mono p-3 rounded-lg bg-white shadow-inner"></div>
+    <div id="explanationBox"></div>
+
+    <div id="inputStep" class="hidden mb-4">
+        <label class="block mb-2 font-semibold text-gray-800">Ingresa el resultado de la operación resaltada:</label>
+        <input type="text" id="stepResult" class="w-full border p-3 rounded mb-2 text-lg">
+        <button onclick="checkStep()" class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded w-full font-bold">Siguiente Paso ✅</button>
+    </div>
+
+    <div id="stepsArea" class="text-gray-800 font-semibold"></div>
+    <div id="finalResult" class="text-center text-2xl font-bold mt-4 text-purple-700"></div>
+</div>
+
+<script>
+let currentExpression = '';
+let currentStep = '';
+let currentHighlightClass = '';
+let explanation = '';
+let stepsLog = [];
+
+function startSimulation() {
+    currentExpression = document.getElementById('userExpression').value.replace(/\s+/g,'');
+    if (!currentExpression) { alert('Ingresa una operación válida.'); return; }
+    document.getElementById('simulationArea').innerHTML = `<p>${currentExpression}</p>`;
+    document.getElementById('inputStep').classList.remove('hidden');
+    document.getElementById('stepsArea').innerHTML = '';
+    document.getElementById('finalResult').innerText = '';
+    document.getElementById('explanationBox').innerText = '';
+    stepsLog = [];
+    nextStep();
+}
+
+function resetSimulation() {
+    currentExpression = '';
+    currentStep = '';
+    currentHighlightClass = '';
+    explanation = '';
+    stepsLog = [];
+    document.getElementById('userExpression').value = '';
+    document.getElementById('simulationArea').innerHTML = '';
+    document.getElementById('explanationBox').innerText = '';
+    document.getElementById('stepsArea').innerHTML = '';
+    document.getElementById('inputStep').classList.add('hidden');
+    document.getElementById('finalResult').innerText = '';
+}
+
+function simplifySigns(expr) {
+    expr = expr.replace(/--/g, '+').replace(/\+\-/g,'-').replace(/\-\+/g,'-');
+    return expr;
+}
+
+function nextStep() {
+    currentExpression = simplifySigns(currentExpression);
+
+    // Paréntesis
+    const parenMatch = currentExpression.match(/\([^()]+\)/);
+    if (parenMatch) {
+        currentStep = parenMatch[0];
+        currentHighlightClass = 'highlight-paren';
+        explanation = `Resolvemos el paréntesis: ${currentStep} siguiendo la ley de signos.`;
+        highlightStep(currentStep, currentHighlightClass);
+        return;
+    }
+
+    // Potencia
+    const powMatch = currentExpression.match(/-?\d+(\.\d+)?\^-?\d+(\.\d+)?/);
+    if (powMatch) {
+        currentStep = powMatch[0];
+        currentHighlightClass = 'highlight-power';
+        explanation = `Calculamos la potencia: ${currentStep}`;
+        highlightStep(currentStep, currentHighlightClass);
+        return;
+    }
+
+    // Multiplicación / División
+    const multDiv = currentExpression.match(/-?\d+(\.\d+)?[*/]-?\d+(\.\d+)?/);
+    if (multDiv) {
+        currentStep = multDiv[0];
+        currentHighlightClass = 'highlight-multdiv';
+        explanation = `Multiplicación o división respetando la ley de signos: ${currentStep}`;
+        highlightStep(currentStep, currentHighlightClass);
+        return;
+    }
+
+    // Suma / Resta
+    const addSub = currentExpression.match(/-?\d+(\.\d+)?[+-]-?\d+(\.\d+)?/);
+    if (addSub) {
+        currentStep = addSub[0];
+        currentHighlightClass = 'highlight-addsub';
+        explanation = `Realizamos la suma o resta respetando la ley de signos: ${currentStep}`;
+        highlightStep(currentStep, currentHighlightClass);
+        return;
+    }
+
+    document.getElementById('simulationArea').innerHTML = `<p class="fade-step">✅ Operación completa: ${currentExpression}</p>`;
+    document.getElementById('inputStep').classList.add('hidden');
+    document.getElementById('finalResult').innerText = `Resultado final: ${currentExpression}`;
+    celebrate();
+}
+
+function highlightStep(step, className) {
+    const highlightedHTML = currentExpression.replace(step, `<span class="${className} fade-step">${step}</span>`);
+    document.getElementById('simulationArea').innerHTML = `<p>${highlightedHTML}</p>`;
+    document.getElementById('explanationBox').innerText = explanation;
+}
+
+function checkStep() {
+    let userResult = document.getElementById('stepResult').value;
+    if (!userResult) { alert('Ingresa un número válido'); return; }
+    userResult = parseFloat(userResult);
+    if (isNaN(userResult)) { alert('Ingresa un número válido'); return; }
+
+    let correctResult;
+    try { correctResult = eval(simplifySigns(currentStep).replace(/\^/g, '**')); }
+    catch { alert('Error al evaluar la operación.'); return; }
+
+    if (Math.abs(userResult - correctResult) < 1e-9) {
+        currentExpression = currentExpression.replace(currentStep, correctResult);
+        stepsLog.push(`${currentStep} = ${correctResult}`);
+        document.getElementById('stepsArea').innerHTML = stepsLog.map(s => `• ${s}`).join('<br>');
+        document.getElementById('stepResult').value = '';
+        nextStep();
+    } else {
+        alert(`❌ Resultado incorrecto. Recuerda: ${explanation}`);
+    }
+}
+
+function celebrate() {
+    for (let i = 0; i < 150; i++) {
+        const confetti = document.createElement('div');
+        confetti.classList.add('confetti');
+        confetti.style.backgroundColor = `hsl(${Math.random()*360}, 100%, 50%)`;
+        confetti.style.left = `${Math.random()*100}vw`;
+        confetti.style.animationDuration = `${Math.random()*2 + 2}s`;
+        document.body.appendChild(confetti);
+        setTimeout(() => confetti.remove(), 3000);
+    }
+}
+</script>
+</body>
+</html>
