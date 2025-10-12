@@ -239,6 +239,22 @@ input[type="text"]:focus {
     33% { transform: translateY(-10px) rotate(120deg); }
     66% { transform: translateY(5px) rotate(240deg); }
 }
+
+/* Responsivo */
+@media (max-width: 768px) {
+    .card {
+        margin: 10px;
+        padding: 15px;
+    }
+    
+    h1 {
+        font-size: 1.5em;
+    }
+    
+    #simulationArea {
+        font-size: 1.2em;
+    }
+}
 </style>
 </head>
 <body>
@@ -246,13 +262,13 @@ input[type="text"]:focus {
 <h1>🧮 Calculadora de Jerarquía de Operaciones Básicas</h1>
 
 <label>Ingresa tu operación:</label>
-<input id="userExpression" type="text" style="width:100%;padding:6px;margin:6px 0;" placeholder="Ej: -(-5-2)">
+<input id="userExpression" type="text" style="width:100%;padding:6px;margin:6px 0;" placeholder="Ej: 10+2*(3-(-5-2))^3+4*2">
 
 <div style="margin:6px 0;">
-<button onclick="startSimulation()">Iniciar</button>
+<button onclick="startSimulation()">Iniciar Simulación</button>
 </div>
 
-<div id="simulationArea" style="font-family:monospace;font-size:1.2em;margin:6px 0;"></div>
+<div id="simulationArea"></div>
 <div id="feedbackBox"></div>
 
 <div id="inputStep" style="display:none;margin-bottom:10px;">
@@ -263,7 +279,16 @@ input[type="text"]:focus {
 </div>
 
 <div id="stepsArea"></div>
-<div id="finalResult" style="font-weight:bold;color:#7c3aed;margin-top:10px"></div>
+<div id="finalResult"></div>
+
+<div style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px; font-size: 0.9em; color: #666;">
+    <strong>📚 Jerarquía de Operaciones (PEMDAS):</strong><br>
+    1️⃣ Paréntesis<br>
+    2️⃣ Exponentes/Potencias<br>
+    3️⃣ Multiplicación y División (izquierda a derecha)<br>
+    4️⃣ Suma y Resta (izquierda a derecha)<br>
+    🔥 <strong>Ley de Signos:</strong> (-) × (-) = (+), (-) × (+) = (-), (+) × (-) = (-), (+) × (+) = (+)
+</div>
 </div>
 
 <script>
@@ -274,12 +299,16 @@ let attemptCount = 0;
 
 function startSimulation(){
     currentExpression = document.getElementById('userExpression').value.replace(/\s+/g,'');
-    if(!currentExpression){ alert('Ingresa una operación válida'); return; }
+    if(!currentExpression){ 
+        showCustomAlert('⚠️ Ingresa una operación válida'); 
+        return; 
+    }
     
     // Convertir multiplicaciones implícitas a explícitas
     currentExpression = addImplicitMultiplication(currentExpression);
     
-    stepsLog=[]; attemptCount=0;
+    stepsLog=[]; 
+    attemptCount=0;
     document.getElementById('simulationArea').innerHTML=currentExpression;
     document.getElementById('stepsArea').innerHTML='';
     document.getElementById('finalResult').innerText='';
@@ -310,8 +339,6 @@ function simplifySigns(expr){
 function nextStep(){
     // NO aplicar simplifySigns automáticamente para mantener los signos dobles
     
-    let explanation = '';
-
     // 1️⃣ LEY DE SIGNOS: Detectar todos los casos de signos dobles → **PASO MANUAL OBLIGATORIO**
     let signLawMatch = currentExpression.match(/(-?\d+(?:\.\d+)?)?([+\-])([+\-])(-?\d+(?:\.\d+)?)/);
     if(signLawMatch){
@@ -353,7 +380,7 @@ function nextStep(){
         currentStep = innerParen[0];
         let highlighted = currentExpression.replace(currentStep, `<span class="highlight-step">${currentStep}</span>`);
         document.getElementById('simulationArea').innerHTML = highlighted;
-        document.getElementById('feedbackBox').innerText = `Resuelve el paréntesis más interno ${currentStep}.`;
+        document.getElementById('feedbackBox').innerText = `📦 Resuelve el paréntesis más interno ${currentStep}.`;
         document.getElementById('stepResult').value='';
         return;
     }
@@ -364,33 +391,34 @@ function nextStep(){
         currentStep = parenSimple[0];
         let highlighted = currentExpression.replace(currentStep, `<span class="highlight-step">${currentStep}</span>`);
         document.getElementById('simulationArea').innerHTML = highlighted;
-        document.getElementById('feedbackBox').innerText = `Simplifica el paréntesis ${currentStep} (elimina paréntesis innecesarios).`;
+        document.getElementById('feedbackBox').innerText = `🧹 Simplifica el paréntesis ${currentStep} (elimina paréntesis innecesarios).`;
         document.getElementById('stepResult').value='';
         return;
     }
 
     // 4️⃣ Potencia (incluye números en paréntesis)
     let pow = currentExpression.match(/(\(-?\d+(\.\d+)?\)|-?\d+(\.\d+)?)\^-?\d+(\.\d+)?/);
-    if(pow){ setStep(pow[0], `Calcula la potencia ${pow[0]}`); return; }
+    if(pow){ setStep(pow[0], `⚡ Calcula la potencia ${pow[0]}`); return; }
 
     // 5️⃣ Multiplicación/División (de izquierda a derecha)
     let multdiv = currentExpression.match(/(\(-?\d+(\.\d+)?\)|-?\d+(\.\d+)?)[*/](\(-?\d+(\.\d+)?\)|-?\d+(\.\d+)?)/);
-    if(multdiv){ setStep(multdiv[0], `Multiplicación o división: ${multdiv[0]}`); return; }
+    if(multdiv){ setStep(multdiv[0], `✖️➗ Multiplicación o división: ${multdiv[0]}`); return; }
 
     // 6️⃣ Suma / Resta
     let addsub = currentExpression.match(/-?\d+(\.\d+)?[+\-]-?\d+(\.\d+)?/);
-    if(addsub){ setStep(addsub[0], `Suma o resta`); return; }
+    if(addsub){ setStep(addsub[0], `➕➖ Suma o resta: ${addsub[0]}`); return; }
 
     // ✅ Operación completa - Aplicar simplificación final
     currentExpression = simplifySigns(currentExpression);
     document.getElementById('simulationArea').innerHTML=currentExpression;
     document.getElementById('inputStep').style.display='none';
-    document.getElementById('finalResult').innerText=`Resultado final: ${currentExpression}`;
-    document.getElementById('feedbackBox').innerText='¡Operación completada!';
+    document.getElementById('finalResult').innerText=`🎉 Resultado final: ${currentExpression}`;
+    document.getElementById('feedbackBox').innerText='✅ ¡Operación completada con éxito!';
 }
 
 function setStep(step, feedback){
-    currentStep=step; attemptCount=0;
+    currentStep=step; 
+    attemptCount=0;
     let highlighted = currentExpression.replace(step, `<span class="highlight-step">${step}</span>`);
     document.getElementById('simulationArea').innerHTML = highlighted;
     document.getElementById('feedbackBox').innerText = feedback;
@@ -400,11 +428,11 @@ function setStep(step, feedback){
 
 function checkStep(){
     let input = document.getElementById('stepResult').value.trim();
-    if(!input){ alert('Ingresa un resultado.'); return; }
+    if(!input){ showCustomAlert('⚠️ Ingresa un resultado.'); return; }
 
     let userVal;
     try{ userVal=eval(input.replace(/\^/g,'**')); }
-    catch{ alert('Resultado no válido'); return; }
+    catch{ showCustomAlert('❌ Resultado no válido'); return; }
 
     let correctVal;
     try{
@@ -431,7 +459,7 @@ function checkStep(){
         else {
             correctVal = eval(currentStep.replace(/\^/g,'**'));
         }
-    } catch{ alert('Error interno'); return; }
+    } catch{ showCustomAlert('⚠️ Error interno'); return; }
 
     if(Math.abs(userVal-correctVal)<1e-9){
         // Feedback especial para ley de signos
@@ -446,14 +474,16 @@ function checkStep(){
             let innerNumber = currentStep.match(/-\((-?\d+(?:\.\d+)?)\)/)[1];
             applyResult(userVal, `✅ ¡Excelente! ${currentStep} = ${userVal}. Aplicaste correctamente la ley de signos: (-) × (${innerNumber}) = ${-parseFloat(innerNumber)}. El PRODUCTO de dos negativos da POSITIVO.`);
         } else {
-            applyResult(userVal, `✅ Correcto: ${currentStep} = ${userVal}`);
+            applyResult(userVal, `✅ ¡Correcto! ${currentStep} = ${userVal}`);
         }
     } else {
         attemptCount++;
         if(attemptCount>=2){
-            alert(`💡 2 intentos. Respuesta correcta: ${correctVal}`);
-            applyResult(correctVal, `💡 Mostrando resultado correcto: ${currentStep} = ${correctVal}`);
-        } else { alert('❌ Incorrecto. Intenta de nuevo.'); }
+            showCustomAlert(`💡 2 intentos realizados. Respuesta correcta: ${correctVal}`);
+            applyResult(correctVal, `💡 Respuesta mostrada: ${currentStep} = ${correctVal}`);
+        } else { 
+            showCustomAlert('❌ Incorrecto. Intenta de nuevo.'); 
+        }
     }
 }
 
@@ -475,6 +505,66 @@ function applyResult(val, feedback){
         }, 1500); // Esperar 1.5 segundos para otros pasos
     }
 }
+
+// Función para mostrar alertas personalizadas (evita usar alert() nativo)
+function showCustomAlert(message) {
+    const alertDiv = document.createElement('div');
+    alertDiv.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(45deg, #667eea, #764ba2);
+        color: white;
+        padding: 20px;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        z-index: 1000;
+        font-weight: bold;
+        text-align: center;
+        animation: alertFadeIn 0.3s ease-out;
+    `;
+    alertDiv.innerHTML = `
+        ${message}
+        <div style="margin-top: 15px;">
+            <button onclick="this.parentElement.parentElement.remove()" style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 8px 15px; border-radius: 8px; cursor: pointer;">OK</button>
+        </div>
+    `;
+    
+    // Agregar animación CSS
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes alertFadeIn {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+    `;
+    document.head.appendChild(style);
+    
+    document.body.appendChild(alertDiv);
+    
+    // Auto-remove después de 5 segundos
+    setTimeout(() => {
+        if (alertDiv.parentElement) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+
+// Permitir usar Enter para enviar respuestas
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('userExpression').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            startSimulation();
+        }
+    });
+    
+    document.getElementById('stepResult').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            checkStep();
+        }
+    });
+});
 </script>
 </body>
 </html>
